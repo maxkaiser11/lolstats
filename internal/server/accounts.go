@@ -41,7 +41,7 @@ func (s *Server) handleAddAccount(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.FormValue("name"))
 	tag := strings.TrimPrefix(strings.TrimSpace(r.FormValue("tag")), "#")
 
-	acc, err := s.riot.AccountByRiotID(riot.AccountRegion, name, tag)
+	acc, err := s.riot.AccountByRiotID(r.Context(), riot.AccountRegion, name, tag)
 	if err != nil {
 		log.Printf("lookup riot account %s#%s: %v", name, tag, err)
 		http.Redirect(w, r, "/accounts", http.StatusSeeOther)

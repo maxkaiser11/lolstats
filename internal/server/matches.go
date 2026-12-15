@@ -25,7 +25,7 @@ type matchesPage struct {
 func (s *Server) handleMatches(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	acc, err := s.riot.AccountByRiotID(riot.AccountRegion, r.PathValue("name"), r.PathValue("tag"))
+	acc, err := s.riot.AccountByRiotID(ctx, riot.AccountRegion, r.PathValue("name"), r.PathValue("tag"))
 	if err != nil {
 		log.Printf("lookup account: %v", err)
 		http.Error(w, "Couldn't find that player", http.StatusBadGateway)
@@ -67,13 +67,13 @@ func (s *Server) handleMatches(w http.ResponseWriter, r *http.Request) {
 // that aren't in the database yet. Match history lives in the player's home
 // regional cluster (americas, asia, europe or sea), so that is looked up first.
 func (s *Server) syncMatches(ctx context.Context, puuid string) error {
-	region, err := s.riot.MatchRegionByPUUID(puuid)
+	region, err := s.riot.MatchRegionByPUUID(ctx, puuid)
 	if err != nil {
 		log.Printf("match region for %s (using %s): %v", puuid, riot.DefaultMatchRegion, err)
 		region = riot.DefaultMatchRegion
 	}
 
-	ids, err := s.riot.MatchIDSByPUUID(region, puuid, matchesToShow)
+	ids, err := s.riot.MatchIDSByPUUID(ctx, region, puuid, matchesToShow)
 	if err != nil {
 		return fmt.Errorf("match ids: %w", err)
 	}
@@ -91,7 +91,7 @@ func (s *Server) syncMatches(ctx context.Context, puuid string) error {
 		if known[id] {
 			continue // already stored, no Riot call needed
 		}
-		m, err := s.riot.MatchByID(region, id)
+		m, err := s.riot.MatchByID(ctx, region, id)
 		if err != nil {
 			return fmt.Errorf("fetch match %s: %w", id, err)
 		}

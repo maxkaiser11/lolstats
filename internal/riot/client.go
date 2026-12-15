@@ -1,6 +1,7 @@
 package riot
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -72,9 +73,14 @@ func MatchRegion(platform string) string {
 	return DefaultMatchRegion
 }
 
-func (c *Client) get(u string, out any) error {
-	for {
-		req, _ := http.NewRequest("GET", u, nil)
+const maxAttempts = 3
+
+func (c *Client) get(ctx context.Context, u string, out any) error {
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return fmt.Errorf("build riot request: %w", err)
+		}
 		req.Header.Set("X-Riot-Token", c.key)
 
 		resp, err := c.http.Do(req)
@@ -85,58 +91,67 @@ func (c *Client) get(u string, out any) error {
 		if resp.StatusCode == http.StatusTooManyRequests {
 			wait, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 			resp.Body.Close()
-			time.Sleep(time.Duration(wait+1) * time.Second)
-			continue
+
+			if attempt == maxAttempts {
+				break
+			}
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(wait+1) * time.Second):
+				continue
+			}
 		}
 		defer resp.Body.Close()
-
 		if resp.StatusCode != http.StatusOK {
 			return fmt.Errorf("riot api %s: %s", u, resp.Status)
 		}
 		return json.NewDecoder(resp.Body).Decode(out)
 	}
+	return fmt.Errorf("riot api %s: still rate limited after %d attemps", u, maxAttempts)
 }
 
-func (c *Client) AccountByRiotID(region, name, tag string) (*Account, error) {
+func (c *Client) AccountByRiotID(ctx context.Context, region, name, tag string) (*Account, error) {
 	u := fmt.Sprintf("https://%s.api.riotgames.com/riot/account/v1/accounts/by-riot-id/%s/%s",
 		region, url.PathEscape(name), url.PathEscape(tag))
 
 	var account Account
-	return &account, c.get(u, &account)
+	return &account, c.get(ctx, u, &account)
 }
 
 // MatchRegionByPUUID looks up which platform the player plays League on and
 // returns the regional cluster to use for their match history.
-func (c *Client) MatchRegionByPUUID(puuid string) (string, error) {
+func (c *Client) MatchRegionByPUUID(ctx context.Context, puuid string) (string, error) {
 	u := fmt.Sprintf("https://%s.api.riotgames.com/riot/account/v1/region/by-game/lol/by-puuid/%s",
 		AccountRegion, url.PathEscape(puuid))
 
 	var res struct {
 		Region string `json:"region"` // a platform, e.g. "euw1" or "kr"
 	}
-	if err := c.get(u, &res); err != nil {
+	if err := c.get(ctx, u, &res); err != nil {
 		return "", err
 	}
 	return MatchRegion(res.Region), nil
 }
 
-func (c *Client) MatchIDSByPUUID(region, puuid string, count int) ([]string, error) {
+func (c *Client) MatchIDSByPUUID(ctx context.Context, region, puuid string, count int) ([]string, error) {
 	u := fmt.Sprintf("https://%s.api.riotgames.com/lol/match/v5/matches/by-puuid/%s/ids?start=0&count=%d",
 		region, url.PathEscape(puuid), count)
 
 	var matchIds []string
-	if err := c.get(u, &matchIds); err != nil {
+	if err := c.get(ctx, u, &matchIds); err != nil {
 		return nil, err
 	}
 	return matchIds, nil
 }
 
-func (c *Client) MatchByID(region, id string) (*Match, error) {
+func (c *Client) MatchByID(ctx context.Context, region, id string) (*Match, error) {
 	u := fmt.Sprintf("https://%s.api.riotgames.com/lol/match/v5/matches/%s", region, url.PathEscape(id))
 
 	var m Match
 
-	if err := c.get(u, &m); err != nil {
+	if err := c.get(ctx, u, &m); err != nil {
 		return nil, err
 	}
 	return &m, nil

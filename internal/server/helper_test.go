@@ -30,11 +30,11 @@ type fakeRiot struct {
 	regionsUsed []string
 }
 
-func (f *fakeRiot) AccountByRiotID(region, name, tag string) (*riot.Account, error) {
+func (f *fakeRiot) AccountByRiotID(ctx context.Context, region, name, tag string) (*riot.Account, error) {
 	return f.account, f.err
 }
 
-func (f *fakeRiot) MatchRegionByPUUID(puuid string) (string, error) {
+func (f *fakeRiot) MatchRegionByPUUID(ctx context.Context, puuid string) (string, error) {
 	if f.regionErr != nil {
 		return "", f.regionErr
 	}
@@ -44,12 +44,12 @@ func (f *fakeRiot) MatchRegionByPUUID(puuid string) (string, error) {
 	return f.matchRegion, f.err
 }
 
-func (f *fakeRiot) MatchIDSByPUUID(region, puuid string, count int) ([]string, error) {
+func (f *fakeRiot) MatchIDSByPUUID(ctx context.Context, region, puuid string, count int) ([]string, error) {
 	f.regionsUsed = append(f.regionsUsed, region)
 	return f.matchIDs, f.err
 }
 
-func (f *fakeRiot) MatchByID(region, id string) (*riot.Match, error) {
+func (f *fakeRiot) MatchByID(ctx context.Context, region, id string) (*riot.Match, error) {
 	f.matchCalls++
 	f.regionsUsed = append(f.regionsUsed, region)
 	return f.matches[id], f.err

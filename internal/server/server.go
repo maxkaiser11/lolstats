@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -11,10 +12,10 @@ import (
 )
 
 type RiotAPI interface {
-	AccountByRiotID(region, name, tag string) (*riot.Account, error)
-	MatchRegionByPUUID(puuid string) (string, error)
-	MatchIDSByPUUID(region, puuid string, count int) ([]string, error)
-	MatchByID(region, id string) (*riot.Match, error)
+	AccountByRiotID(ctx context.Context, region, name, tag string) (*riot.Account, error)
+	MatchRegionByPUUID(ctx context.Context, puuid string) (string, error)
+	MatchIDSByPUUID(ctx context.Context, region, puuid string, count int) ([]string, error)
+	MatchByID(ctx context.Context, region, id string) (*riot.Match, error)
 }
 
 var _ RiotAPI = (*riot.Client)(nil)
