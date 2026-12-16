@@ -14,7 +14,7 @@ Search any player by Riot ID (`name#tag`) to see their 20 most recent matches an
 
 ## Highlights
 
-- **Fetches only what's missing.** A repeat visit usually costs 2 Riot API calls instead of 22, because matches already in the database are never re-fetched.
+- **Fetches only what's missing.** A repeat visit usually costs 3 Riot API calls instead of 23, because matches already in the database are never re-fetched.
 - **Works for every region.** Riot serves match history from the player's home cluster, so lolstats looks up where each player plays (e.g. `kr` → `asia`, `na1` → `americas`) and routes match requests there, falling back to `europe` if the lookup fails.
 - **No half-saved data.** Each match is written with all 10 participants in a single transaction.
 - **Degrades gracefully.** If Riot fails part-way through, the page still shows what's already stored. If Data Dragon is unreachable, the app still starts and shows raw champion IDs.
